@@ -25,5 +25,14 @@ Pour lancer uniquement ces tests :
 cargo test --test pbc_loading
 ```
 
-Le décodage et la machine ne sont pas encore implémentés. Ces tests ne remplacent
-ni les tests d'exécution à venir, ni une campagne de fuzzing sur des entrées arbitraires.
+`pbc_decoding.rs` vérifie les 43 instructions et leurs tailles d'après B.3,
+la classification des 256 octets possibles comme opcodes, les arguments big-endian,
+les troncatures et les positions hors du code. Il vérifie aussi le décodage à une
+position située au milieu d'un argument, sans examen du code qui précède.
+
+```powershell
+cargo test --test pbc_decoding
+```
+
+La machine n'est pas encore implémentée. Ces tests ne remplacent ni les tests
+d'exécution à venir, ni une campagne de fuzzing sur des entrées arbitraires.
