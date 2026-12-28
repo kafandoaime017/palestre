@@ -36,3 +36,14 @@ cargo test --test pbc_decoding
 
 La machine n'est pas encore implémentée. Ces tests ne remplacent ni les tests
 d'exécution à venir, ni une campagne de fuzzing sur des entrées arbitraires.
+
+Autres suites :
+
+- protocol_messages.rs : cadrage TCP, JSON, bornes et validation des champs.
+- protocol_sessions.rs : sessions et rappels, avec un double de VM explicite ;
+  inclut une vraie socket locale et la mémoire brute conservée sur faute.
+- cli.rs : tests du véritable binaire (aide, inspect, erreurs et absence de VM).
+- arena.rs : capteurs, actions, restauration du tour, énergie et départage.
+
+Les doubles ne prouvent pas la conformité de la future VM. Le script du professeur
+devra encore être exécuté contre exec après raccordement de celle-ci.
