@@ -3,8 +3,8 @@
 ## Où commencer
 
 Le programme sait actuellement afficher `Palestre`. Le module PBC propose les
-types Program, Instruction et Fault, ainsi que le chargement PBC validant.
-Le décodage des instructions reste à développer.
+types Program, Instruction et Fault, le chargement PBC validant et le décodage
+local des instructions.
 La machine et le protocole sont vides. Aucune dépendance externe n'est ajoutée.
 Le sujet du professeur reste dans `README.md` ; les règles techniques qui font
 foi restent dans `SPEC-PBC-v1.md`.
@@ -18,6 +18,7 @@ foi restent dans `SPEC-PBC-v1.md`.
 | `src/pbc/mod.rs` | Expose les types Program, Instruction et Fault aux autres modules. |
 | `src/pbc/program.rs` | Constantes et code brut, accessibles en lecture. |
 | `src/pbc/loader.rs` | Validation des octets et lecture bornée des fichiers ou flux. |
+| `src/pbc/decoder.rs` | Reconnaissance d'une instruction à une position donnée du code. |
 | `src/pbc/instruction.rs` | Instructions et types de leurs arguments immédiats. |
 | `src/pbc/fault.rs` | Seize fautes normatives et leur affichage exact. |
 | `src/vm/mod.rs` | Future exécution : pile, mémoire, instructions, gaz et fautes. |
@@ -50,8 +51,23 @@ Program expose `constants()` et `code()` en lecture. Il se construit maintenant
 avec `Program::from_bytes(&octets)`, `Program::from_file(chemin)` ou
 `Program::from_reader(flux)`. Le premier renvoie `Result<Program, Fault>` ; les
 deux autres renvoient `Result<Program, LoadError>` pour distinguer l'erreur d'E/S
-de BadHeader. Voir `journal/D-003-chargement-pbc.md`. Le décodeur viendra sur la
-branche suivante. Confirmez ou révisez l'interface ensemble.
+de BadHeader. Voir `journal/D-003-chargement-pbc.md`.
+
+`program.decode_at(pc)` renvoie `Result<Instruction, Fault>`. Les erreurs possibles
+sont PcOutOfRange, BadOpcode et Truncated, dans cet ordre. Après décodage, la
+machine devra prélever le gaz puis exécuter l'instruction. Si aucun saut réussi
+ni arrêt ne change le déroulement, elle avancera pc de `instruction.byte_len()`.
+Le décodeur n'avance pas pc et n'exécute rien. Il ne valide pas les constantes,
+les capteurs, les actions ou les cibles de saut. Exemple de lecture :
+
+```rust
+// Dans une fonction qui dispose déjà d'un Program et renvoie un Result :
+let instruction = program.decode_at(pc)?;
+let taille = instruction.byte_len();
+// Joel ajoutera le gaz, l'exécution et la mise à jour de pc dans la VM.
+```
+
+Voir `journal/D-004-decodage-local.md`. Confirmez ou révisez l'interface ensemble.
 
 ## Commandes de départ
 
@@ -67,7 +83,7 @@ cargo clippy -- -D warnings
 
 - `run` compile puis lance le programme.
 - `check` vérifie le code sans produire le programme final.
-- `test` lance les tests des noms de faute et du chargement PBC.
+- `test` lance les tests des noms de faute, du chargement et du décodage PBC.
 - `fmt --check` vérifie la présentation du code ; `cargo fmt` la corrige.
 - `clippy` recherche les avertissements de qualité ; ils doivent être corrigés.
 

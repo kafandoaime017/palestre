@@ -1,4 +1,4 @@
-//! Instructions reconnues par le futur décodeur, conformément à B.3.
+//! Instructions reconnues par le décodeur, conformément à B.3.
 
 /// Instruction décodée et son éventuel argument immédiat.
 ///
@@ -61,4 +61,54 @@ pub enum Instruction {
     Rand,
     Gas,
     Trace,
+}
+
+impl Instruction {
+    /// Taille encodée en octets : opcode compris, arguments de pile exclus.
+    ///
+    /// Permet à la VM d'avancer pc après une instruction sans saut réussi.
+    pub const fn byte_len(&self) -> usize {
+        match self {
+            Self::Const(_)
+            | Self::PushI16(_)
+            | Self::Jmp(_)
+            | Self::Jz(_)
+            | Self::Jnz(_)
+            | Self::Call(_) => 3,
+            Self::Load(_) | Self::Store(_) | Self::Sense(_) | Self::Act(_) => 2,
+            Self::Halt
+            | Self::Drop
+            | Self::Dup
+            | Self::Swap
+            | Self::Over
+            | Self::Rot
+            | Self::ConstX
+            | Self::Add
+            | Self::Sub
+            | Self::Mul
+            | Self::Div
+            | Self::Mod
+            | Self::Neg
+            | Self::Eq
+            | Self::Lt
+            | Self::Gt
+            | Self::Not
+            | Self::And
+            | Self::Or
+            | Self::Xor
+            | Self::Shl
+            | Self::Shr
+            | Self::BNot
+            | Self::Sar
+            | Self::LoadX
+            | Self::StoreX
+            | Self::JumpDest
+            | Self::JmpX
+            | Self::Return
+            | Self::CallX
+            | Self::Rand
+            | Self::Gas
+            | Self::Trace => 1,
+        }
+    }
 }
