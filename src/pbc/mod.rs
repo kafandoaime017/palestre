@@ -1,8 +1,16 @@
 //! Lecture et validation du format binaire PBC.
 //!
-//! À développer : représentation du programme, chargement des octets,
-//! validation du fichier et décodage des instructions.
+//! Les types communs sont disponibles ; le chargement, la validation et le
+//! décodage des octets restent à développer.
 //! Référence : SPEC-PBC-v1.md, annexe A et règles de décodage de B.
 //!
-//! Avant de commencer, convenir avec la personne qui développe la VM des types
-//! échangés entre les deux modules. Aucun type n'est encore imposé par ce socle.
+//! Contrat proposé pour la VM : [`Program`], [`Instruction`] et [`Fault`].
+//! Voir journal/D-002-types-pbc.md pour les choix à relire ensemble.
+
+mod fault;
+mod instruction;
+mod program;
+
+pub use fault::Fault;
+pub use instruction::Instruction;
+pub use program::Program;
