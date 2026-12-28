@@ -2,10 +2,14 @@
 
 ## Où commencer
 
-Le programme sait actuellement afficher `Palestre`. Le module PBC propose les
-types Program, Instruction et Fault, le chargement PBC validant et le décodage
-local des instructions.
-La machine et le protocole sont vides. Aucune dépendance externe n'est ajoutée.
+Le binaire propose l'aide, la version et inspect. PBC, protocole TCP et terrain
+local sont implémentés. Le serveur et le terrain utilisent le contrat Executor ;
+la vraie machine de Joel reste à développer dans src/vm/. exec n'est pas activé
+dans main tant que cette machine n'est pas fournie. Les dépendances ajoutées sont
+serde, serde_json et sha2, toutes autorisées par le sujet.
+
+Commencer par `docs/COMPRENDRE-AIME.md` pour les explications simples et
+`docs/REPRISE-JOEL.md` pour le raccordement exact.
 Le sujet du professeur reste dans `README.md` ; les règles techniques qui font
 foi restent dans `SPEC-PBC-v1.md`.
 
@@ -13,7 +17,10 @@ foi restent dans `SPEC-PBC-v1.md`.
 | --- | --- |
 | `Cargo.toml` | Nom, version, édition Rust et dépendances du projet. |
 | `Cargo.lock` | Versions résolues par Cargo ; à conserver dans Git pour cette application. |
-| `src/main.rs` | Point d'entrée du binaire ; affiche seulement le nom pour l'instant. |
+| `src/main.rs` | Point d'entrée du binaire ; point de raccordement de la vraie VM. |
+| `src/cli.rs` | Aide, version, inspect et préparation de exec. |
+| `src/execution.rs` | Contrats Executor et Environment, résultats et actions. |
+| `src/arena.rs` | Terrain, capteurs, actions et gestion atomique d'un tour. |
 | `src/lib.rs` | Déclare les modules utilisables par le binaire et les tests. |
 | `src/pbc/mod.rs` | Expose les types Program, Instruction et Fault aux autres modules. |
 | `src/pbc/program.rs` | Constantes et code brut, accessibles en lecture. |
@@ -22,7 +29,7 @@ foi restent dans `SPEC-PBC-v1.md`.
 | `src/pbc/instruction.rs` | Instructions et types de leurs arguments immédiats. |
 | `src/pbc/fault.rs` | Seize fautes normatives et leur affichage exact. |
 | `src/vm/mod.rs` | Future exécution : pile, mémoire, instructions, gaz et fautes. |
-| `src/protocol/mod.rs` | Futurs échanges du protocole de l'annexe K. |
+| `src/protocol/` | Trames, JSON, sessions, rappels et serveur TCP séquentiel. |
 | `tests/` | Futurs tests d'intégration de l'équipe. |
 | `journal/` | Propositions, décisions, révisions et abandons documentés. |
 | `corpus/` | Cas de conformité fournis par le professeur. |
@@ -40,8 +47,8 @@ foi restent dans `SPEC-PBC-v1.md`.
 
 Cette répartition organise le démarrage ; les responsabilités peuvent tourner.
 Chacun doit comprendre le code de l'autre pour la soutenance.
-La démonstration de match demandera plus tard une partie gérant le terrain ; elle
-n'est pas incluse dans ce socle et son organisation reste à décider.
+Le terrain est prêt ; la vraie VM, les agents et la boucle de match complète
+restent à développer. Voir le guide de reprise de Joel.
 
 Avant de travailler séparément, relisez ensemble le contrat proposé dans
 `journal/D-002-types-pbc.md`. Joel peut importer les types avec
@@ -83,14 +90,14 @@ cargo clippy -- -D warnings
 
 - `run` compile puis lance le programme.
 - `check` vérifie le code sans produire le programme final.
-- `test` lance les tests des noms de faute, du chargement et du décodage PBC.
+- `test` lance les tests PBC, protocole, CLI et arène (avec un test TCP local).
 - `fmt --check` vérifie la présentation du code ; `cargo fmt` la corrige.
 - `clippy` recherche les avertissements de qualité ; ils doivent être corrigés.
 
 ## Git, simplement
 
-Chacun travaille dans sa propre copie du même dépôt distant. Un dépôt distant
-n'est pas encore configuré par ce socle : choisissez ensemble son hébergement.
+Chacun travaille dans sa propre copie du même dépôt distant GitHub. La branche
+commune est master.
 Ne partagez pas un même dossier de travail synchronisé pour coder simultanément.
 
 Ce dépôt sert de socle commun. La branche commune conserve la base validée ;
@@ -123,5 +130,5 @@ Le sujet impose notamment : Rust 2021 ou 2024, pas de code unsafe, pas d'async,
 pas de panic dans le moteur ni le décodeur, et des dépendances limitées à la liste
 autorisée. Les détails et exceptions se lisent dans le sujet.
 
-Les outils locaux sont prêts ; aucune intégration continue distante n'est
-configurée. Elle sera à ajouter selon l'hébergement choisi, pour le jalon J1.
+La CI GitHub lance fmt, Clippy et les tests sous Windows et Linux à chaque push
+et pull request. Voir .github/workflows/ci.yml et journal/D-005-ci.md.
