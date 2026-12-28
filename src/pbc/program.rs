@@ -2,8 +2,8 @@
 
 /// Constantes et code brut d'un programme PBC.
 ///
-/// Le futur chargeur vérifiera l'annexe A avant de construire cette valeur.
-/// Aucun constructeur public n'est disponible sur la branche des types.
+/// Les constructeurs from_bytes, from_reader et from_file vérifient l'annexe A
+/// avant de construire cette valeur. Les instructions ne sont pas encore validées.
 /// Le code reste en octets pour permettre le décodage à toute position (A.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
