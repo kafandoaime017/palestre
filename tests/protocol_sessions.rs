@@ -12,6 +12,7 @@ const HALT_PBC: &[u8] = b"PBC1\x01\x00\x00\x00\x00\x00\x00\x01\x00";
 
 enum Mode {
     Echo,
+    WriteThenFault,
     Callbacks,
     SensorFault,
     IgnoreFailure,
@@ -33,6 +34,10 @@ impl Executor for TestExecutor {
             trace: vec![],
         };
         match self.0 {
+            Mode::WriteThenFault => {
+                result.mem[0] = 99;
+                result.fault = Some(palestre::pbc::Fault::DivByZero);
+            }
             Mode::Echo => {
                 mem[0] += 1;
                 result.mem = mem;
@@ -131,6 +136,15 @@ fn handshake_submit_and_repeated_exec_use_client_memory_each_time() {
     assert_eq!(output[2].1["mem"][0], 11);
     assert_eq!(output[3].1["mem"][0], 21);
     assert_eq!(output[2].1["mem"].as_array().unwrap().len(), 256);
+}
+
+#[test]
+fn protocol_returns_raw_memory_even_after_vm_fault() {
+    let output = run(vec![open(), submit(), exec("1", 0)], Mode::WriteThenFault);
+    let (kind, result) = output.last().unwrap();
+    assert_eq!(*kind, MessageType::Result);
+    assert_eq!(result["mem"][0], 99);
+    assert_eq!(result["fault"], "DivByZero");
 }
 
 #[test]
