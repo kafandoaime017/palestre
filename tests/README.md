@@ -12,6 +12,6 @@ comme références et ne modifiez pas les résultats attendus pour faire passer 
 Le script `scripts/demo-exec.py` servira lorsque la commande `palestre exec`
 sera implémentée. Il ne remplace pas vos tests Rust.
 
-Il n'y a pas encore de test automatisé dans ce socle : aucune fonction métier
-n'est implémentée. Une commande `cargo test` réussie avec zéro test vérifie
-seulement que les cibles de test se compilent.
+`pbc_fault_names.rs` vérifie les seize noms de faute exigés par B.5.
+Le chargeur, le décodeur et la machine ne sont pas encore implémentés ; ce test
+ne démontre donc pas la conformité de leur futur comportement.

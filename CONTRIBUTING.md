@@ -2,8 +2,9 @@
 
 ## Où commencer
 
-Le programme sait actuellement afficher `Palestre`. Le lecteur PBC, la machine
-et le protocole sont des modules vides, sans logique métier ni dépendance externe.
+Le programme sait actuellement afficher `Palestre`. Le module PBC propose les
+types Program, Instruction et Fault ; chargement et décodage restent à développer.
+La machine et le protocole sont vides. Aucune dépendance externe n'est ajoutée.
 Le sujet du professeur reste dans `README.md` ; les règles techniques qui font
 foi restent dans `SPEC-PBC-v1.md`.
 
@@ -13,7 +14,10 @@ foi restent dans `SPEC-PBC-v1.md`.
 | `Cargo.lock` | Versions résolues par Cargo ; à conserver dans Git pour cette application. |
 | `src/main.rs` | Point d'entrée du binaire ; affiche seulement le nom pour l'instant. |
 | `src/lib.rs` | Déclare les modules utilisables par le binaire et les tests. |
-| `src/pbc/mod.rs` | Futurs chargement, validation et décodage PBC. |
+| `src/pbc/mod.rs` | Expose les types Program, Instruction et Fault aux autres modules. |
+| `src/pbc/program.rs` | Constantes et code brut, accessibles en lecture. |
+| `src/pbc/instruction.rs` | Instructions et types de leurs arguments immédiats. |
+| `src/pbc/fault.rs` | Seize fautes normatives et leur affichage exact. |
 | `src/vm/mod.rs` | Future exécution : pile, mémoire, instructions, gaz et fautes. |
 | `src/protocol/mod.rs` | Futurs échanges du protocole de l'annexe K. |
 | `tests/` | Futurs tests d'intégration de l'équipe. |
@@ -34,11 +38,15 @@ foi restent dans `SPEC-PBC-v1.md`.
 Cette répartition organise le démarrage ; les responsabilités peuvent tourner.
 Chacun doit comprendre le code de l'autre pour la soutenance.
 La démonstration de match demandera plus tard une partie gérant le terrain ; elle
-n'est pas incluse dans ces modules vides et son organisation reste à décider.
+n'est pas incluse dans ce socle et son organisation reste à décider.
 
-Avant de travailler séparément, convenez de ce que pbc transmettra à la VM :
-représentation d'un programme, manière de décoder une instruction et erreurs
-possibles. Consignez ce choix avant ou en même temps que son code.
+Avant de travailler séparément, relisez ensemble le contrat proposé dans
+`journal/D-002-types-pbc.md`. Joel peut importer les types avec
+`use palestre::pbc::{Fault, Instruction, Program};` depuis un test d'intégration,
+ou `use crate::pbc::{Fault, Instruction, Program};` depuis un module de la bibliothèque.
+Program expose `constants()` et `code()` en lecture. Son constructeur validant
+et le décodeur viendront sur les branches suivantes ; il ne peut pas encore être
+construit depuis le module vm. Confirmez ou révisez l'interface ensemble.
 
 ## Commandes de départ
 
@@ -54,7 +62,7 @@ cargo clippy -- -D warnings
 
 - `run` compile puis lance le programme.
 - `check` vérifie le code sans produire le programme final.
-- `test` lance les tests ; pour l'instant il n'y en a aucun.
+- `test` lance les tests ; un test vérifie actuellement les seize noms de faute.
 - `fmt --check` vérifie la présentation du code ; `cargo fmt` la corrige.
 - `clippy` recherche les avertissements de qualité ; ils doivent être corrigés.
 
