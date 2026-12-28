@@ -3,7 +3,8 @@
 ## Où commencer
 
 Le programme sait actuellement afficher `Palestre`. Le module PBC propose les
-types Program, Instruction et Fault ; chargement et décodage restent à développer.
+types Program, Instruction et Fault, ainsi que le chargement PBC validant.
+Le décodage des instructions reste à développer.
 La machine et le protocole sont vides. Aucune dépendance externe n'est ajoutée.
 Le sujet du professeur reste dans `README.md` ; les règles techniques qui font
 foi restent dans `SPEC-PBC-v1.md`.
@@ -16,6 +17,7 @@ foi restent dans `SPEC-PBC-v1.md`.
 | `src/lib.rs` | Déclare les modules utilisables par le binaire et les tests. |
 | `src/pbc/mod.rs` | Expose les types Program, Instruction et Fault aux autres modules. |
 | `src/pbc/program.rs` | Constantes et code brut, accessibles en lecture. |
+| `src/pbc/loader.rs` | Validation des octets et lecture bornée des fichiers ou flux. |
 | `src/pbc/instruction.rs` | Instructions et types de leurs arguments immédiats. |
 | `src/pbc/fault.rs` | Seize fautes normatives et leur affichage exact. |
 | `src/vm/mod.rs` | Future exécution : pile, mémoire, instructions, gaz et fautes. |
@@ -44,9 +46,12 @@ Avant de travailler séparément, relisez ensemble le contrat proposé dans
 `journal/D-002-types-pbc.md`. Joel peut importer les types avec
 `use palestre::pbc::{Fault, Instruction, Program};` depuis un test d'intégration,
 ou `use crate::pbc::{Fault, Instruction, Program};` depuis un module de la bibliothèque.
-Program expose `constants()` et `code()` en lecture. Son constructeur validant
-et le décodeur viendront sur les branches suivantes ; il ne peut pas encore être
-construit depuis le module vm. Confirmez ou révisez l'interface ensemble.
+Program expose `constants()` et `code()` en lecture. Il se construit maintenant
+avec `Program::from_bytes(&octets)`, `Program::from_file(chemin)` ou
+`Program::from_reader(flux)`. Le premier renvoie `Result<Program, Fault>` ; les
+deux autres renvoient `Result<Program, LoadError>` pour distinguer l'erreur d'E/S
+de BadHeader. Voir `journal/D-003-chargement-pbc.md`. Le décodeur viendra sur la
+branche suivante. Confirmez ou révisez l'interface ensemble.
 
 ## Commandes de départ
 
@@ -62,7 +67,7 @@ cargo clippy -- -D warnings
 
 - `run` compile puis lance le programme.
 - `check` vérifie le code sans produire le programme final.
-- `test` lance les tests ; un test vérifie actuellement les seize noms de faute.
+- `test` lance les tests des noms de faute et du chargement PBC.
 - `fmt --check` vérifie la présentation du code ; `cargo fmt` la corrige.
 - `clippy` recherche les avertissements de qualité ; ils doivent être corrigés.
 

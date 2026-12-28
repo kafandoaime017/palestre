@@ -13,5 +13,17 @@ Le script `scripts/demo-exec.py` servira lorsque la commande `palestre exec`
 sera implémentée. Il ne remplace pas vos tests Rust.
 
 `pbc_fault_names.rs` vérifie les seize noms de faute exigés par B.5.
-Le chargeur, le décodeur et la machine ne sont pas encore implémentés ; ce test
-ne démontre donc pas la conformité de leur futur comportement.
+`pbc_loading.rs` vérifie le chargement : en-tête, bornes, entiers big-endian,
+fichiers tronqués, tailles maximales, lectures partielles, erreurs d'E/S et
+limitation des lectures à la taille maximale plus un octet.
+Il teste aussi le chargement des fichiers du corpus selon leur indication
+`load_error` dans `case.toml`, sans prétendre exécuter leurs instructions.
+
+Pour lancer uniquement ces tests :
+
+```powershell
+cargo test --test pbc_loading
+```
+
+Le décodage et la machine ne sont pas encore implémentés. Ces tests ne remplacent
+ni les tests d'exécution à venir, ni une campagne de fuzzing sur des entrées arbitraires.
