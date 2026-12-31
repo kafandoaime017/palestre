@@ -28,14 +28,19 @@ branche VM existe déjà, fusionner master dedans après avoir enregistré ce tr
 Les tests du serveur et de l'arène utilisent des doubles explicites. Leur réussite
 ne démontre pas encore l'exécution du corpus dans une vraie VM.
 
+## VM : premières piles implémentées
+
+`vm::DataStack` fournit une pile LIFO de 64 `i64` ; `vm::CallStack` fournit
+une pile LIFO de 16 adresses de retour (`usize`, comme `pc`). Les deux renvoient
+les fautes normatives de débordement à l'ajout et de retrait à vide.
+
 ## Ce qui reste à développer côté VM
 
-1. Pile de 64 i64, pile d'appels de 16 adresses et fautes typées.
-2. Cycle B.2 : décodage, prélèvement du gaz, exécution, mise à jour de pc.
-3. Toutes les instructions de B.3 et leur coût exact, calculs wrapping, sauts B.4.
-4. Les capteurs/actions/hasard à travers Environment, sans monde ni réseau dans la VM.
-5. Mémoire fournie par l'appelant, traces bornées et résultat complet.
-6. Tests de conformité et intégration du corpus public, puis cas supplémentaires.
+1. Cycle B.2 : décodage, prélèvement du gaz, exécution, mise à jour de pc.
+2. Toutes les instructions de B.3 et leur coût exact, calculs wrapping, sauts B.4.
+3. Les capteurs/actions/hasard à travers Environment, sans monde ni réseau dans la VM.
+4. Mémoire fournie par l'appelant, traces bornées et résultat complet.
+5. Tests de conformité et intégration du corpus public, puis cas supplémentaires.
 
 Le module `src/vm/` est volontairement laissé sans interpréteur.
 
