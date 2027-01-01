@@ -36,13 +36,17 @@ les fautes normatives de débordement à l'ajout et de retrait à vide.
 
 ## Ce qui reste à développer côté VM
 
-1. Cycle B.2 : décodage, prélèvement du gaz, exécution, mise à jour de pc.
-2. Toutes les instructions de B.3 et leur coût exact, calculs wrapping, sauts B.4.
-3. Les capteurs/actions/hasard à travers Environment, sans monde ni réseau dans la VM.
-4. Mémoire fournie par l'appelant, traces bornées et résultat complet.
-5. Tests de conformité et intégration du corpus public, puis cas supplémentaires.
+`vm::Vm::run` applique déjà l'ordre B.2 pour `HALT`, `CONST`, `PUSHI16`,
+`DROP`, `GAS` et `TRACE`. Les instructions non encore implémentées sont
+signalées explicitement par `VmError`; ce sous-ensemble ne satisfait pas encore
+le contrat `Executor`.
 
-Le module `src/vm/` est volontairement laissé sans interpréteur.
+1. Compléter toutes les instructions de B.3 et leurs coûts exacts, calculs wrapping et sauts B.4.
+2. Ajouter capteurs/actions/hasard via `Environment`, sans monde ni réseau dans la VM.
+3. Raccorder le contrat `Executor` avec la mémoire fournie par l'appelant et le résultat complet.
+4. Tester la conformité et intégrer le corpus public, puis ajouter des cas supplémentaires.
+
+La VM est en cours de développement ; le sous-ensemble d'instructions pris en charge est documenté ci-dessus.
 
 ## Contrat exact à implémenter
 
