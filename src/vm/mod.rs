@@ -1,14 +1,14 @@
 //! Exécution des instructions PBC.
 //!
-//! Les piles sont définies dans `stack`; `Vm::run` exécute le cycle B.2 pour
-//! les premières instructions prises en charge.
+//! Les piles sont définies dans `stack`; `Vm` implémente `Executor` et exécute
+//! le cycle B.2 pour le jeu d'instructions pris en charge.
 //! Référence : SPEC-PBC-v1.md, annexes B et D.
 //!
-//! Ce module exécutera les programmes sans gérer directement les connexions
-//! réseau ni dessiner le terrain. Implémenter crate::execution::Executor.
+//! Ce module exécute les programmes sans gérer directement les connexions
+//! réseau ni dessiner le terrain.
 //! Program::decode_at et Instruction::byte_len préparent les instructions.
 //! Les demandes à l'extérieur passent par crate::execution::Environment.
-//! Voir docs/REPRISE-JOEL.md pour le contrat et le raccordement dans main.
+//! Le binaire raccorde l'Executor au serveur TCP dans main.
 
 mod engine;
 mod stack;

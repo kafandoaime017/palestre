@@ -14,7 +14,7 @@ use crate::{
     protocol::server,
 };
 
-const HELP: &str = "Palestre\n\nCommandes :\n  palestre inspect <fichier.pbc>\n  palestre exec --listen <IP:port>\n  palestre --version\n  palestre --help\n\ninspect fonctionne déjà. exec nécessite le raccordement de la VM de Joel.\n";
+const HELP: &str = "Palestre\n\nCommandes :\n  palestre inspect <fichier.pbc>\n  palestre exec --listen <IP:port>\n  palestre --version\n  palestre --help\n\nexec lance le serveur TCP d'exécution PBC.\n";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -38,8 +38,8 @@ impl fmt::Display for CliError {
             Self::Usage(message) => write!(formatter, "{message}. Voir palestre --help"),
             Self::Io(error) => fmt::Display::fmt(error, formatter),
             Self::Load(error) => fmt::Display::fmt(error, formatter),
-            Self::MissingExecutor => formatter.write_str(
-                "VM non raccordée : Joel doit implémenter Executor et le fournir à cli::run ; aucun serveur n'a été lancé"),
+            Self::MissingExecutor => formatter
+                .write_str("Aucun Executor fourni à cli::run ; aucun serveur n'a été lancé"),
         }
     }
 }
@@ -75,7 +75,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, CliError> {
     }
 }
 
-/// Joel raccorde sa VM en passant Some(&mut sa_vm), au lieu de None dans main.
+/// L'exécuteur fourni traite les requêtes du serveur TCP.
 pub fn run(
     args: &[OsString],
     executor: Option<&mut dyn Executor>,

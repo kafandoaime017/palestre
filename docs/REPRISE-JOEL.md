@@ -85,26 +85,24 @@ Le serveur vérifie quelques bornes de sortie, mais ne remplace pas les contrôl
 
 ## Où raccorder la VM
 
-Dans main.rs, créer la vraie VM puis remplacer None dans l'appel à cli::run par
-Some(&mut cette_vm). Le nom concret de ce type est à choisir par Joel ; aucun
-type Vm fictif n'a été ajouté au dépôt.
+`main.rs` crée `Vm` et la fournit à `cli::run`. La commande
+`palestre exec --listen <IP:port>` lance le serveur TCP et utilise cet Executor.
 
 Le serveur peut aussi être appelé directement avec
 `protocol::server::serve_tcp("127.0.0.1:9000", &mut cette_vm)`.
 
-Après raccordement :
+Pour lancer le serveur :
 
 ```powershell
 cargo run -- exec --listen 127.0.0.1:9000
 ```
 
-Puis, depuis un autre terminal (Python 3.11+) :
+Puis, depuis un autre terminal (Python 3.11+), le corpus peut être rejoué ainsi :
 
 ```powershell
 python scripts/demo-exec.py --connect 127.0.0.1:9000 check corpus/
 ```
 
-Cette dernière commande ne peut pas réussir tant que la VM manque.
 
 ## Brancher le match
 

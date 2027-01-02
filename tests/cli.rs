@@ -1,4 +1,22 @@
-use std::{path::Path, process::Command};
+use std::{
+    io::{BufRead, BufReader},
+    net::TcpStream,
+    path::Path,
+    process::{Child, Command, Stdio},
+};
+
+use palestre::protocol::frame::{
+    read_frame, write_frame, Frame, MessageType, CLIENT_PAYLOAD_MAX, SERVER_PAYLOAD_MAX,
+};
+
+struct ServerChild(Child);
+
+impl Drop for ServerChild {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 fn binary() -> Command {
     Command::new(env!("CARGO_BIN_EXE_palestre"))
@@ -33,13 +51,80 @@ fn inspect_reports_a_valid_file_and_rejects_bad_header() {
 }
 
 #[test]
-fn exec_without_real_engine_fails_explicitly() {
-    let output = binary()
-        .args(["exec", "--listen", "127.0.0.1:9000"])
-        .output()
+fn exec_starts_the_tcp_server_with_a_real_executor() {
+    let child = binary()
+        .args(["exec", "--listen", "127.0.0.1:0"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("VM non raccordée"));
+    let mut child = ServerChild(child);
+
+    let mut startup = String::new();
+    BufReader::new(child.0.stderr.as_mut().unwrap())
+        .read_line(&mut startup)
+        .unwrap();
+    let address = startup
+        .split_whitespace()
+        .last()
+        .expect("server should report its bound address");
+
+    let mut stream = TcpStream::connect(address).unwrap();
+    let open = Frame::json(
+        MessageType::Open,
+        &serde_json::json!({"proto": 1, "client": "cli-test"}),
+    )
+    .unwrap();
+    write_frame(&mut stream, &open, CLIENT_PAYLOAD_MAX).unwrap();
+    let ready = read_frame(&mut stream, SERVER_PAYLOAD_MAX)
+        .unwrap()
+        .expect("server should send READY");
+
+    assert_eq!(ready.kind, MessageType::Ready);
+    let payload: serde_json::Value = serde_json::from_slice(&ready.payload).unwrap();
+    assert_eq!(payload["proto"], 1);
+    assert_eq!(payload["spec"], "PBC1");
+
+    let code = [0x02, 0, 42, 0xf0, 0x00];
+    let mut pbc = vec![b'P', b'B', b'C', b'1', 1, 0];
+    pbc.extend_from_slice(&0_u16.to_be_bytes());
+    pbc.extend_from_slice(&(code.len() as u32).to_be_bytes());
+    pbc.extend_from_slice(&code);
+    write_frame(
+        &mut stream,
+        &Frame {
+            kind: MessageType::Submit,
+            payload: pbc,
+        },
+        CLIENT_PAYLOAD_MAX,
+    )
+    .unwrap();
+    let session = read_frame(&mut stream, SERVER_PAYLOAD_MAX)
+        .unwrap()
+        .expect("server should accept the PBC program");
+    assert_eq!(session.kind, MessageType::Session);
+    let session: serde_json::Value = serde_json::from_slice(&session.payload).unwrap();
+
+    let exec = Frame::json(
+        MessageType::Exec,
+        &serde_json::json!({
+            "session": session["session"],
+            "mem": vec![0; 256],
+            "budget": 10
+        }),
+    )
+    .unwrap();
+    write_frame(&mut stream, &exec, CLIENT_PAYLOAD_MAX).unwrap();
+    let result = read_frame(&mut stream, SERVER_PAYLOAD_MAX)
+        .unwrap()
+        .expect("server should return an execution result");
+
+    assert_eq!(result.kind, MessageType::Result);
+    let result: serde_json::Value = serde_json::from_slice(&result.payload).unwrap();
+    assert_eq!(result["gas_used"], 2);
+    assert_eq!(result["fault"], serde_json::Value::Null);
+    assert_eq!(result["trace"], serde_json::json!([42]));
+    assert_eq!(result["mem"].as_array().unwrap().len(), 256);
 }
 
 #[test]

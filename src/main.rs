@@ -2,10 +2,12 @@
 
 use std::{env, io, process::ExitCode};
 
+use palestre::vm::Vm;
+
 fn main() -> ExitCode {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
-    // Joel fournira ici Some(&mut sa_vm) après avoir implémenté Executor.
-    match palestre::cli::run(&args, None, &mut io::stdout().lock()) {
+    let mut vm = Vm::new();
+    match palestre::cli::run(&args, Some(&mut vm), &mut io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
