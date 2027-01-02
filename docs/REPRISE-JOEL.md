@@ -37,8 +37,8 @@ les fautes normatives de débordement à l'ajout et de retrait à vide.
 ## Ce qui reste à développer côté VM
 
 `vm::Vm::run` applique déjà l'ordre B.2 pour `HALT`, `CONST`, `PUSHI16`,
-les manipulations de pile, les calculs, comparaisons et opérations bit à bit,
-ainsi que `GAS` et `TRACE`. Les instructions non encore implémentées sont
+les manipulations de pile, les calculs, comparaisons, opérations bit à bit et
+accès mémoire, ainsi que `GAS` et `TRACE`. Les instructions non encore implémentées sont
 signalées explicitement par `VmError`; ce sous-ensemble ne satisfait pas encore
 le contrat `Executor`.
 

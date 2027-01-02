@@ -17,8 +17,8 @@ impl Vm {
         Self
     }
 
-    /// Exécute HALT, CONST, PUSHI16, les opérations de pile, les calculs,
-    /// comparaisons, opérations bit à bit, GAS et TRACE.
+    /// Exécute les premières instructions de B.3, y compris les opérations
+    /// de pile, calculs, mémoire, GAS et TRACE.
     ///
     /// Les fautes normatives sont retournées dans `ExecutionResult::fault`.
     /// Le budget doit être positif. Une instruction connue mais non prise en
@@ -154,6 +154,37 @@ impl Vm {
                         0
                     })
                 }),
+                Instruction::Load(address) => result
+                    .mem
+                    .get(usize::from(address))
+                    .copied()
+                    .ok_or(Fault::OutOfBounds)
+                    .and_then(|value| data_stack.push(value)),
+                Instruction::Store(address) => (|| -> Result<(), Fault> {
+                    let value = data_stack.pop()?;
+                    let cell = result
+                        .mem
+                        .get_mut(usize::from(address))
+                        .ok_or(Fault::OutOfBounds)?;
+                    *cell = value;
+                    Ok(())
+                })(),
+                Instruction::LoadX => (|| -> Result<(), Fault> {
+                    let address = data_stack.peek_from_top(0)?;
+                    let index = memory_index(address)?;
+                    let value = result.mem[index];
+                    data_stack.pop()?;
+                    data_stack.push(value)
+                })(),
+                Instruction::StoreX => (|| -> Result<(), Fault> {
+                    let address = data_stack.peek_from_top(0)?;
+                    let value = data_stack.peek_from_top(1)?;
+                    let index = memory_index(address)?;
+                    data_stack.pop()?;
+                    data_stack.pop()?;
+                    result.mem[index] = value;
+                    Ok(())
+                })(),
                 Instruction::Gas => data_stack.push(i64::from(gas_remaining)),
                 Instruction::Trace => data_stack.pop().map(|value| result.trace.push(value)),
                 _ => return Err(VmError::UnsupportedInstruction { pc, instruction }),
@@ -179,6 +210,10 @@ fn gas_cost(instruction: Instruction) -> Option<u16> {
         | Instruction::Swap
         | Instruction::Over
         | Instruction::Rot => Some(1),
+        Instruction::Store(_) => Some(4),
+        Instruction::LoadX => Some(4),
+        Instruction::StoreX => Some(5),
+        Instruction::Load(_) => Some(3),
         Instruction::Add
         | Instruction::Sub
         | Instruction::Mul
@@ -212,6 +247,14 @@ fn binary_op(
     let b = stack.pop()?;
     let a = stack.pop()?;
     stack.push(operation(a, b)?)
+}
+
+fn memory_index(address: i64) -> Result<usize, Fault> {
+    if (0..MEMORY_SIZE as i64).contains(&address) {
+        Ok(address as usize)
+    } else {
+        Err(Fault::OutOfBounds)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
