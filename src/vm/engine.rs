@@ -1,14 +1,14 @@
 use std::fmt;
 
-use crate::execution::{ExecutionResult, MEMORY_SIZE};
+use crate::execution::{
+    ActionAttempt, ActionKind, Environment, EnvironmentError, ExecutionResult, Executor,
+    MEMORY_SIZE,
+};
 use crate::pbc::{Fault, Instruction, Program};
 
 use super::{CallStack, DataStack};
 
-/// Exécution incrémentale des premières instructions de la VM.
-///
-/// Cette VM ne satisfait pas encore le contrat `Executor` : une instruction
-/// valide mais non encore implémentée est signalée par `VmError`.
+/// Interpréteur PBC, raccordable à un environnement d'exécution.
 #[derive(Debug, Default)]
 pub struct Vm;
 
@@ -17,12 +17,10 @@ impl Vm {
         Self
     }
 
-    /// Exécute les premières instructions de B.3, y compris les opérations
-    /// de pile, calculs, mémoire, GAS et TRACE.
+    /// Exécute les instructions qui ne nécessitent pas de rappel d'environnement.
     ///
-    /// Les fautes normatives sont retournées dans `ExecutionResult::fault`.
-    /// Le budget doit être positif. Une instruction connue mais non prise en
-    /// charge retourne explicitement `VmError::UnsupportedInstruction`.
+    /// Utiliser `run_with_environment` ou `Executor::execute` pour les
+    /// instructions `SENSE`, `ACT` et `RAND`.
     pub fn run(
         &mut self,
         program: &Program,
@@ -33,10 +31,32 @@ impl Vm {
             return Err(VmError::InvalidBudget);
         }
 
+        let mut environment = MissingEnvironment;
+        match self.run_with_environment(program, mem, budget, &mut environment) {
+            Ok(result) => Ok(result),
+            Err(EnvironmentError::Disconnected | EnvironmentError::Fault(_)) => {
+                Err(VmError::EnvironmentRequired)
+            }
+        }
+    }
+
+    /// Exécute le programme en déléguant les capteurs, actions et tirages à l'hôte.
+    pub fn run_with_environment(
+        &mut self,
+        program: &Program,
+        mem: [i64; MEMORY_SIZE],
+        budget: u16,
+        environment: &mut dyn Environment,
+    ) -> Result<ExecutionResult, EnvironmentError> {
+        if budget == 0 {
+            return Err(EnvironmentError::Fault(Fault::OutOfGas));
+        }
+
         let mut pc = 0;
         let mut data_stack = DataStack::new();
         let mut call_stack = CallStack::new();
         let mut gas_remaining = budget;
+        let mut acted = false;
         let mut result = ExecutionResult {
             mem,
             gas_used: 0,
@@ -54,10 +74,7 @@ impl Vm {
                 }
             };
 
-            let cost = match gas_cost(instruction) {
-                Some(cost) => cost,
-                None => return Err(VmError::UnsupportedInstruction { pc, instruction }),
-            };
+            let cost = gas_cost(instruction);
 
             if gas_remaining < cost {
                 result.fault = Some(Fault::OutOfGas);
@@ -76,6 +93,16 @@ impl Vm {
                     .copied()
                     .ok_or(Fault::BadConst)
                     .and_then(|value| data_stack.push(value)),
+                Instruction::ConstX => (|| -> Result<(), Fault> {
+                    let index = data_stack.pop()?;
+                    let index = usize::try_from(index).map_err(|_| Fault::BadConst)?;
+                    let value = program
+                        .constants()
+                        .get(index)
+                        .copied()
+                        .ok_or(Fault::BadConst)?;
+                    data_stack.push(value)
+                })(),
                 Instruction::PushI16(value) => data_stack.push(i64::from(value)),
                 Instruction::Drop => data_stack.pop().map(|_| ()),
                 Instruction::Dup => (|| -> Result<(), Fault> {
@@ -238,9 +265,59 @@ impl Vm {
                     jump_target = Some(absolute_target(program, address)?);
                     Ok(())
                 })(),
+                Instruction::Sense(sensor) => {
+                    if sensor > 13 {
+                        Err(Fault::BadSensor)
+                    } else {
+                        match environment.sense(sensor) {
+                            Ok(value) => data_stack.push(value),
+                            Err(EnvironmentError::Fault(fault)) => Err(fault),
+                            Err(EnvironmentError::Disconnected) => {
+                                return Err(EnvironmentError::Disconnected)
+                            }
+                        }
+                    }
+                }
+                Instruction::Act(action_id) => {
+                    let action = (|| -> Result<(ActionKind, i64), Fault> {
+                        let argument = data_stack.pop()?;
+                        let kind = ActionKind::try_from(action_id)?;
+                        if acted {
+                            return Err(Fault::AlreadyActed);
+                        }
+                        Ok((kind, argument))
+                    })();
+
+                    match action {
+                        Err(fault) => Err(fault),
+                        Ok((kind, argument)) => {
+                            acted = true;
+                            match environment.act(kind, argument) {
+                                Ok(ok) => {
+                                    result.act = Some(ActionAttempt {
+                                        kind,
+                                        arg: argument,
+                                        ok,
+                                    });
+                                    data_stack.push(if ok { 1 } else { 0 })
+                                }
+                                Err(EnvironmentError::Fault(fault)) => Err(fault),
+                                Err(EnvironmentError::Disconnected) => {
+                                    return Err(EnvironmentError::Disconnected)
+                                }
+                            }
+                        }
+                    }
+                }
+                Instruction::Rand => match environment.rand() {
+                    Ok(value) => data_stack.push(value),
+                    Err(EnvironmentError::Fault(fault)) => Err(fault),
+                    Err(EnvironmentError::Disconnected) => {
+                        return Err(EnvironmentError::Disconnected)
+                    }
+                },
                 Instruction::Gas => data_stack.push(i64::from(gas_remaining)),
                 Instruction::Trace => data_stack.pop().map(|value| result.trace.push(value)),
-                _ => return Err(VmError::UnsupportedInstruction { pc, instruction }),
             };
 
             if let Err(fault) = execution {
@@ -253,27 +330,31 @@ impl Vm {
     }
 }
 
-fn gas_cost(instruction: Instruction) -> Option<u16> {
+impl Executor for Vm {
+    fn execute(
+        &mut self,
+        program: &Program,
+        mem: [i64; MEMORY_SIZE],
+        budget: u16,
+        environment: &mut dyn Environment,
+    ) -> Result<ExecutionResult, EnvironmentError> {
+        self.run_with_environment(program, mem, budget, environment)
+    }
+}
+
+fn gas_cost(instruction: Instruction) -> u16 {
     match instruction {
-        Instruction::Halt => Some(0),
+        Instruction::Halt => 0,
         Instruction::Const(_)
         | Instruction::PushI16(_)
         | Instruction::Drop
         | Instruction::Dup
         | Instruction::Swap
         | Instruction::Over
-        | Instruction::Rot => Some(1),
-        Instruction::Store(_) => Some(4),
-        Instruction::LoadX => Some(4),
-        Instruction::StoreX => Some(5),
-        Instruction::Load(_) => Some(3),
-        Instruction::Jmp(_) | Instruction::Jz(_) | Instruction::Jnz(_) => Some(2),
-        Instruction::JumpDest => Some(1),
-        Instruction::JmpX => Some(3),
-        Instruction::Call(_) => Some(6),
-        Instruction::Return => Some(4),
-        Instruction::CallX => Some(7),
-        Instruction::Add
+        | Instruction::Rot
+        | Instruction::JumpDest => 1,
+        Instruction::ConstX
+        | Instruction::Add
         | Instruction::Sub
         | Instruction::Mul
         | Instruction::Neg
@@ -283,14 +364,25 @@ fn gas_cost(instruction: Instruction) -> Option<u16> {
         | Instruction::Not
         | Instruction::And
         | Instruction::Or
-        | Instruction::BNot => Some(2),
-        Instruction::Div | Instruction::Mod => Some(7),
-        Instruction::Xor => Some(4),
-        Instruction::Shl => Some(3),
-        Instruction::Shr | Instruction::Sar => Some(6),
-        Instruction::Gas => Some(2),
-        Instruction::Trace => Some(1),
-        _ => None,
+        | Instruction::BNot => 2,
+        Instruction::LoadX => 4,
+        Instruction::StoreX => 5,
+        Instruction::Store(_) => 4,
+        Instruction::Load(_) => 3,
+        Instruction::Jmp(_) | Instruction::Jz(_) | Instruction::Jnz(_) => 2,
+        Instruction::JmpX => 3,
+        Instruction::Call(_) => 6,
+        Instruction::Return => 4,
+        Instruction::CallX => 7,
+        Instruction::Div | Instruction::Mod => 7,
+        Instruction::Xor => 4,
+        Instruction::Shl => 3,
+        Instruction::Shr | Instruction::Sar => 6,
+        Instruction::Sense(_) => 8,
+        Instruction::Act(_) => 12,
+        Instruction::Rand => 5,
+        Instruction::Gas => 2,
+        Instruction::Trace => 1,
     }
 }
 
@@ -349,21 +441,34 @@ fn validate_jumpdest(program: &Program, target: usize) -> Result<usize, Fault> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VmError {
     InvalidBudget,
-    UnsupportedInstruction { pc: usize, instruction: Instruction },
+    EnvironmentRequired,
 }
 
 impl fmt::Display for VmError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidBudget => formatter.write_str("gas budget must be positive"),
-            Self::UnsupportedInstruction { pc, instruction } => {
-                write!(
-                    formatter,
-                    "instruction {instruction:?} at pc {pc} is not implemented"
-                )
+            Self::EnvironmentRequired => {
+                formatter.write_str("this instruction requires an Environment")
             }
         }
     }
 }
 
 impl std::error::Error for VmError {}
+
+struct MissingEnvironment;
+
+impl Environment for MissingEnvironment {
+    fn sense(&mut self, _k: u8) -> Result<i64, EnvironmentError> {
+        Err(EnvironmentError::Disconnected)
+    }
+
+    fn act(&mut self, _kind: ActionKind, _arg: i64) -> Result<bool, EnvironmentError> {
+        Err(EnvironmentError::Disconnected)
+    }
+
+    fn rand(&mut self) -> Result<i64, EnvironmentError> {
+        Err(EnvironmentError::Disconnected)
+    }
+}

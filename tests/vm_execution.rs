@@ -1,5 +1,5 @@
 use palestre::execution::MEMORY_SIZE;
-use palestre::pbc::{Fault, Instruction, Program};
+use palestre::pbc::{Fault, Program};
 use palestre::vm::{Vm, VmError};
 
 fn program(code: &[u8], constants: &[i64]) -> Program {
@@ -84,16 +84,13 @@ fn each_run_starts_with_an_empty_stack_and_pc_zero() {
 }
 
 #[test]
-fn unsupported_instruction_is_not_misreported_as_a_pbc_fault() {
-    let program = program(&[0x08], &[]);
+fn environment_instruction_requires_an_environment_when_using_run() {
+    let program = program(&[0x60, 0], &[]);
     let mut vm = Vm::new();
 
     assert_eq!(
         vm.run(&program, empty_memory(), 10),
-        Err(VmError::UnsupportedInstruction {
-            pc: 0,
-            instruction: Instruction::ConstX,
-        })
+        Err(VmError::EnvironmentRequired)
     );
 }
 
