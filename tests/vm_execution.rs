@@ -85,14 +85,14 @@ fn each_run_starts_with_an_empty_stack_and_pc_zero() {
 
 #[test]
 fn unsupported_instruction_is_not_misreported_as_a_pbc_fault() {
-    let program = program(&[0x05], &[]);
+    let program = program(&[0x08], &[]);
     let mut vm = Vm::new();
 
     assert_eq!(
         vm.run(&program, empty_memory(), 10),
         Err(VmError::UnsupportedInstruction {
             pc: 0,
-            instruction: Instruction::Swap,
+            instruction: Instruction::ConstX,
         })
     );
 }

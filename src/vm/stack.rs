@@ -25,6 +25,22 @@ impl DataStack {
         self.len == 0
     }
 
+    pub(crate) fn peek_from_top(&self, depth: usize) -> Result<i64, Fault> {
+        if depth >= self.len {
+            return Err(Fault::StackUnderflow);
+        }
+
+        Ok(self.values[self.len - 1 - depth])
+    }
+
+    pub(crate) fn ensure_push_capacity(&self, additional: usize) -> Result<(), Fault> {
+        if additional > DATA_STACK_CAPACITY - self.len {
+            return Err(Fault::StackOverflow);
+        }
+
+        Ok(())
+    }
+
     pub fn push(&mut self, value: i64) -> Result<(), Fault> {
         if self.len == DATA_STACK_CAPACITY {
             return Err(Fault::StackOverflow);

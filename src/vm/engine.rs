@@ -17,7 +17,8 @@ impl Vm {
         Self
     }
 
-    /// Exécute HALT, CONST, PUSHI16, DROP, GAS et TRACE.
+    /// Exécute HALT, CONST, PUSHI16, les opérations de pile, les calculs,
+    /// comparaisons, opérations bit à bit, GAS et TRACE.
     ///
     /// Les fautes normatives sont retournées dans `ExecutionResult::fault`.
     /// Le budget doit être positif. Une instruction connue mais non prise en
@@ -76,6 +77,83 @@ impl Vm {
                     .and_then(|value| data_stack.push(value)),
                 Instruction::PushI16(value) => data_stack.push(i64::from(value)),
                 Instruction::Drop => data_stack.pop().map(|_| ()),
+                Instruction::Dup => (|| -> Result<(), Fault> {
+                    let value = data_stack.peek_from_top(0)?;
+                    data_stack.ensure_push_capacity(1)?;
+                    data_stack.push(value)
+                })(),
+                Instruction::Swap => (|| -> Result<(), Fault> {
+                    let b = data_stack.pop()?;
+                    let a = data_stack.pop()?;
+                    data_stack.push(b)?;
+                    data_stack.push(a)
+                })(),
+                Instruction::Over => (|| -> Result<(), Fault> {
+                    data_stack.ensure_push_capacity(1)?;
+                    let a = data_stack.peek_from_top(1)?;
+                    data_stack.push(a)
+                })(),
+                Instruction::Rot => (|| -> Result<(), Fault> {
+                    let c = data_stack.pop()?;
+                    let b = data_stack.pop()?;
+                    let a = data_stack.pop()?;
+                    data_stack.push(b)?;
+                    data_stack.push(c)?;
+                    data_stack.push(a)
+                })(),
+                Instruction::Add => binary_op(&mut data_stack, |a, b| Ok(a.wrapping_add(b))),
+                Instruction::Sub => binary_op(&mut data_stack, |a, b| Ok(a.wrapping_sub(b))),
+                Instruction::Mul => binary_op(&mut data_stack, |a, b| Ok(a.wrapping_mul(b))),
+                Instruction::Div => binary_op(&mut data_stack, |a, b| {
+                    if b == 0 {
+                        Err(Fault::DivByZero)
+                    } else {
+                        Ok(a.wrapping_div(b))
+                    }
+                }),
+                Instruction::Mod => binary_op(&mut data_stack, |a, b| {
+                    if b == 0 {
+                        Err(Fault::DivByZero)
+                    } else {
+                        Ok(a.wrapping_rem(b))
+                    }
+                }),
+                Instruction::Neg => unary_op(&mut data_stack, |value| value.wrapping_neg()),
+                Instruction::Eq => {
+                    binary_op(&mut data_stack, |a, b| Ok(if a == b { 1 } else { 0 }))
+                }
+                Instruction::Lt => binary_op(&mut data_stack, |a, b| Ok(if a < b { 1 } else { 0 })),
+                Instruction::Gt => binary_op(&mut data_stack, |a, b| Ok(if a > b { 1 } else { 0 })),
+                Instruction::Not => {
+                    unary_op(&mut data_stack, |value| if value == 0 { 1 } else { 0 })
+                }
+                Instruction::And => binary_op(&mut data_stack, |a, b| Ok(a & b)),
+                Instruction::Or => binary_op(&mut data_stack, |a, b| Ok(a | b)),
+                Instruction::Xor => binary_op(&mut data_stack, |a, b| Ok(a ^ b)),
+                Instruction::Shl => binary_op(&mut data_stack, |a, n| {
+                    Ok(if (0..64).contains(&n) {
+                        ((a as u64) << (n as u32)) as i64
+                    } else {
+                        0
+                    })
+                }),
+                Instruction::Shr => binary_op(&mut data_stack, |a, n| {
+                    Ok(if (0..64).contains(&n) {
+                        ((a as u64) >> (n as u32)) as i64
+                    } else {
+                        0
+                    })
+                }),
+                Instruction::BNot => unary_op(&mut data_stack, |value| !value),
+                Instruction::Sar => binary_op(&mut data_stack, |a, n| {
+                    Ok(if (0..64).contains(&n) {
+                        a >> (n as u32)
+                    } else if a < 0 {
+                        -1
+                    } else {
+                        0
+                    })
+                }),
                 Instruction::Gas => data_stack.push(i64::from(gas_remaining)),
                 Instruction::Trace => data_stack.pop().map(|value| result.trace.push(value)),
                 _ => return Err(VmError::UnsupportedInstruction { pc, instruction }),
@@ -94,11 +172,46 @@ impl Vm {
 fn gas_cost(instruction: Instruction) -> Option<u16> {
     match instruction {
         Instruction::Halt => Some(0),
-        Instruction::Const(_) | Instruction::PushI16(_) | Instruction::Drop => Some(1),
+        Instruction::Const(_)
+        | Instruction::PushI16(_)
+        | Instruction::Drop
+        | Instruction::Dup
+        | Instruction::Swap
+        | Instruction::Over
+        | Instruction::Rot => Some(1),
+        Instruction::Add
+        | Instruction::Sub
+        | Instruction::Mul
+        | Instruction::Neg
+        | Instruction::Eq
+        | Instruction::Lt
+        | Instruction::Gt
+        | Instruction::Not
+        | Instruction::And
+        | Instruction::Or
+        | Instruction::BNot => Some(2),
+        Instruction::Div | Instruction::Mod => Some(7),
+        Instruction::Xor => Some(4),
+        Instruction::Shl => Some(3),
+        Instruction::Shr | Instruction::Sar => Some(6),
         Instruction::Gas => Some(2),
         Instruction::Trace => Some(1),
         _ => None,
     }
+}
+
+fn unary_op(stack: &mut DataStack, operation: impl FnOnce(i64) -> i64) -> Result<(), Fault> {
+    let value = stack.pop()?;
+    stack.push(operation(value))
+}
+
+fn binary_op(
+    stack: &mut DataStack,
+    operation: impl FnOnce(i64, i64) -> Result<i64, Fault>,
+) -> Result<(), Fault> {
+    let b = stack.pop()?;
+    let a = stack.pop()?;
+    stack.push(operation(a, b)?)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
