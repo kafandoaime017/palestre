@@ -61,6 +61,8 @@ Elle renvoie `Result<ExecutionResult, EnvironmentError>`.
 
 Le début de chaque exécution réinitialise pc et les deux piles. Ne pas conserver
 la mémoire d'une exécution précédente dans la VM : elle vient de l'appelant.
+À environnement fournissant les mêmes réponses, des entrées identiques doivent
+produire des résultats identiques.
 
 `program.decode_at(pc)` retourne l'instruction, sans avancer pc ni consommer de
 gaz. `instruction.byte_len()` donne sa taille encodée. Le gaz doit être prélevé

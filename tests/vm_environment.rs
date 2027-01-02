@@ -186,6 +186,52 @@ fn callback_fault_is_recorded_but_disconnection_is_propagated() {
 }
 
 #[test]
+fn executor_returns_raw_memory_gas_trace_and_fault_together() {
+    let mut vm = Vm::new();
+    let mut environment = TestEnvironment::new();
+    let mut memory = [0; MEMORY_SIZE];
+    memory[17] = -4;
+    let program = program(&[0x02, 0, 5, 0xf0, 0x02, 0, 9, 0x33, 8, 0x03], &[]);
+
+    let result = Executor::execute(&mut vm, &program, memory, 20, &mut environment).unwrap();
+
+    let mut expected_memory = memory;
+    expected_memory[8] = 9;
+    assert_eq!(result.mem, expected_memory);
+    assert_eq!(result.gas_used, 8);
+    assert_eq!(result.fault, Some(Fault::StackUnderflow));
+    assert_eq!(result.act, None);
+    assert_eq!(result.trace, vec![5]);
+}
+
+#[test]
+fn executor_restarts_pc_and_stacks_and_reuses_only_caller_memory() {
+    let mut vm = Vm::new();
+    let mut environment = TestEnvironment::new();
+    let mut memory = [0; MEMORY_SIZE];
+    memory[4] = 23;
+    let sample_program = program(&[0x02, 0, 99, 0x33, 8, 0x32, 4, 0xf0, 0x00], &[]);
+
+    let first = Executor::execute(&mut vm, &sample_program, memory, 20, &mut environment).unwrap();
+    let second = Executor::execute(&mut vm, &sample_program, memory, 20, &mut environment).unwrap();
+
+    let mut expected_memory = memory;
+    expected_memory[8] = 99;
+    assert_eq!(first, second);
+    assert_eq!(first.mem, expected_memory);
+    assert_eq!(first.gas_used, 9);
+    assert_eq!(first.fault, None);
+    assert_eq!(first.act, None);
+    assert_eq!(first.trace, vec![23]);
+
+    let drop_program = program(&[0x03], &[]);
+    let next = Executor::execute(&mut vm, &drop_program, memory, 1, &mut environment).unwrap();
+    assert_eq!(next.gas_used, 1);
+    assert_eq!(next.fault, Some(Fault::StackUnderflow));
+    assert_eq!(next.mem, memory);
+}
+
+#[test]
 fn invalid_sensor_is_rejected_without_a_callback() {
     let mut vm = Vm::new();
     let mut environment = TestEnvironment::new();

@@ -62,11 +62,13 @@ pub struct ExecutionResult {
     pub trace: Vec<i64>,
 }
 
-/// À implémenter par Joel : repartir avec piles vides et pc=0 à chaque appel.
+/// Exécute un programme sans conserver d'état VM entre deux appels.
 ///
 /// Les fautes VM et EnvironmentError::Fault doivent être consignées dans le
 /// résultat avec le gaz et les effets déjà produits. Disconnected doit interrompre
-/// sans résultat. La VM ne conserve pas de mémoire cachée entre deux appels.
+/// sans résultat. Chaque appel repart avec pc=0, des piles vides et la mémoire
+/// fournie par l'appelant. À environnement fournissant les mêmes réponses, les
+/// mêmes entrées produisent le même résultat.
 pub trait Executor {
     fn execute(
         &mut self,
