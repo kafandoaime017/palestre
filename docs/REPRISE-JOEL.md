@@ -104,21 +104,18 @@ python scripts/demo-exec.py --connect 127.0.0.1:9000 check corpus/
 ```
 
 
-## Brancher le match
+## Match de démonstration
 
-World::new crée le terrain. Les agents exposés par agents() sont triés par ID.
-Pour chaque tour t à partir de 1, appeler World::run_turn pour chaque agent vivant,
-en ordre d'ID, avec son propre programme et la vraie VM.
-Tester World::finished seulement après le passage de tous les agents du tour.
-World::winner départage carried puis energy, et rend None en cas d'égalité.
+`palestre match` charge `agents/demo-collector.pbc` et `agents/demo-idler.pbc`,
+puis joue le terrain local avec la vraie VM. Les tours commencent à 1 ; les
+agents vivants jouent en ordre croissant d'ID et `World::finished` est vérifié
+seulement après le tour complet. Le terminal affiche les rapports de tour,
+l'état final et le vainqueur (ou le match nul).
 
-World::run_turn conserve la mémoire entre les tours, restaure le monde et la
+`World::run_turn` conserve la mémoire entre les tours, restaure le monde et la
 mémoire sur faute, retire ensuite l'énergie du tour et gère la mort. Son rapport
-conserve gaz, trace et action tentée. Il exige une suite de tirages fournie par
-l'appelant ; une suite épuisée interrompt le tour sans compte-rendu inventé.
-
-Il reste à écrire les deux agents PBC, la boucle complète du match et la commande
-ou le script de démonstration reproductible. Il n'y a pas d'interface graphique.
+conserve gaz, trace et action tentée. Le match de démonstration fournit des
+tirages déterministes.
 
 ## Vérifications et décisions
 

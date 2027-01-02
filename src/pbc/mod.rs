@@ -3,8 +3,8 @@
 //! Les types communs, le chargement validant et le décodage local sont disponibles.
 //! Référence : SPEC-PBC-v1.md, annexe A et règles de décodage de B.
 //!
-//! Contrat proposé pour la VM : [`Program`], [`Instruction`] et [`Fault`].
-//! Voir journal/D-002-types-pbc.md pour les choix à relire ensemble.
+//! Types consommés par la VM : [`Program`], [`Instruction`] et [`Fault`].
+//! Voir journal/D-002-types-pbc.md pour les décisions de format.
 
 mod decoder;
 mod fault;

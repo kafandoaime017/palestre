@@ -296,7 +296,7 @@ impl World {
         })
     }
 
-    /// Un tour seulement : Joel organisera les tours complets en ordre croissant d'ID.
+    /// Résout le tour d'un agent ; l'appelant ordonnance les agents du tour complet.
     pub fn run_turn(
         &mut self,
         id: u32,

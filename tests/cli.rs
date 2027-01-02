@@ -128,6 +128,20 @@ fn exec_starts_the_tcp_server_with_a_real_executor() {
 }
 
 #[test]
+fn match_runs_a_complete_turn_in_id_order_and_announces_the_winner() {
+    let output = binary().arg("match").output().unwrap();
+    assert!(output.status.success());
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let first_agent = stdout.find("Tour 1, agent 10").unwrap();
+    let second_agent = stdout.find("Tour 1, agent 20").unwrap();
+    assert!(first_agent < second_agent);
+    assert!(!stdout.contains("Tour 2"));
+    assert!(stdout.contains("Fin du match au tour 1."));
+    assert!(stdout.contains("Vainqueur : agent 10."));
+}
+
+#[test]
 fn malformed_commands_fail_without_panic() {
     for args in [
         vec!["unknown"],

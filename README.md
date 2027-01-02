@@ -141,7 +141,13 @@ Pour permettre l'évaluation automatisée, les tests d'interopérabilité et la 
 ```bash
 palestre exec --listen <adresse>            # réseau TCP (ex. 127.0.0.1:9000), trames binaires
 palestre exec --in <chemin> --out <chemin>  # fichiers / tubes nommés (FIFO), sans réseau, une ligne par message
+palestre match                              # match local entre les deux agents PBC fournis
 ```
+
+`palestre match` joue le match de démonstration dans le terminal avec
+[`agents/demo-collector.pbc`](agents/demo-collector.pbc) et
+[`agents/demo-idler.pbc`](agents/demo-idler.pbc). Les agents sont exécutés en ordre
+d'identifiant ; la condition de fin est vérifiée après le tour complet.
 
 Les deux formes parlent **exactement le même protocole** défini dans l'[annexe K](SPEC-PBC-v1.md#annexe-k) (`OPEN`,
 `SUBMIT`, `EXEC`, rappels `SENSE`/`ACT`/`RAND`, mêmes charges JSON) ; seuls le transport et, avec lui, le codage
