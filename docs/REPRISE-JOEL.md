@@ -38,14 +38,16 @@ les fautes normatives de débordement à l'ajout et de retrait à vide.
 
 `vm::Vm::run` applique déjà l'ordre B.2 pour `HALT`, `CONST`, `PUSHI16`,
 les manipulations de pile, les calculs, comparaisons, opérations bit à bit et
-accès mémoire, ainsi que `GAS` et `TRACE`. Les instructions non encore implémentées sont
-signalées explicitement par `VmError`; ce sous-ensemble ne satisfait pas encore
-le contrat `Executor`.
+accès mémoire, ainsi que `JMP`, `JZ`, `JNZ`, `JMPX`, `JUMPDEST`, `CALL`,
+`CALLX`, `RETURN`, `GAS` et `TRACE`. Les destinations de saut suivent B.4,
+les appels ont une pile bornée, et les boucles épuisent leur budget de gaz.
+`CONSTX`, `SENSE`, `ACT` et `RAND` restent à implémenter. Les instructions non
+prises en charge sont signalées par `VmError`; la VM ne satisfait pas encore le
+contrat `Executor`.
 
-1. Compléter toutes les instructions de B.3 et leurs coûts exacts, calculs wrapping et sauts B.4.
-2. Ajouter capteurs/actions/hasard via `Environment`, sans monde ni réseau dans la VM.
-3. Raccorder le contrat `Executor` avec la mémoire fournie par l'appelant et le résultat complet.
-4. Tester la conformité et intégrer le corpus public, puis ajouter des cas supplémentaires.
+1. Implémenter `CONSTX` et les capteurs/actions/hasard via `Environment`, sans monde ni réseau dans la VM.
+2. Raccorder le contrat `Executor` avec la mémoire fournie par l'appelant et le résultat complet.
+3. Tester la conformité et intégrer le corpus public, puis ajouter des cas supplémentaires.
 
 La VM est en cours de développement ; le sous-ensemble d'instructions pris en charge est documenté ci-dessus.
 

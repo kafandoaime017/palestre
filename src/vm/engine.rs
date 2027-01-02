@@ -35,7 +35,7 @@ impl Vm {
 
         let mut pc = 0;
         let mut data_stack = DataStack::new();
-        let _call_stack = CallStack::new();
+        let mut call_stack = CallStack::new();
         let mut gas_remaining = budget;
         let mut result = ExecutionResult {
             mem,
@@ -67,6 +67,7 @@ impl Vm {
             gas_remaining -= cost;
             result.gas_used += cost;
 
+            let mut jump_target = None;
             let execution = match instruction {
                 Instruction::Halt => return Ok(result),
                 Instruction::Const(index) => program
@@ -185,6 +186,58 @@ impl Vm {
                     result.mem[index] = value;
                     Ok(())
                 })(),
+                Instruction::Jmp(displacement) => {
+                    relative_target(program, pc, instruction.byte_len(), displacement).map(
+                        |target| {
+                            jump_target = Some(target);
+                        },
+                    )
+                }
+                Instruction::Jz(displacement) => (|| -> Result<(), Fault> {
+                    if data_stack.pop()? == 0 {
+                        jump_target = Some(relative_target(
+                            program,
+                            pc,
+                            instruction.byte_len(),
+                            displacement,
+                        )?);
+                    }
+                    Ok(())
+                })(),
+                Instruction::Jnz(displacement) => (|| -> Result<(), Fault> {
+                    if data_stack.pop()? != 0 {
+                        jump_target = Some(relative_target(
+                            program,
+                            pc,
+                            instruction.byte_len(),
+                            displacement,
+                        )?);
+                    }
+                    Ok(())
+                })(),
+                Instruction::JumpDest => Ok(()),
+                Instruction::JmpX => (|| -> Result<(), Fault> {
+                    let address = data_stack.pop()?;
+                    jump_target = Some(absolute_target(program, address)?);
+                    Ok(())
+                })(),
+                Instruction::Call(displacement) => (|| -> Result<(), Fault> {
+                    call_stack.push(pc + instruction.byte_len())?;
+                    jump_target = Some(relative_target(
+                        program,
+                        pc,
+                        instruction.byte_len(),
+                        displacement,
+                    )?);
+                    Ok(())
+                })(),
+                Instruction::Return => call_stack.pop().map(|address| jump_target = Some(address)),
+                Instruction::CallX => (|| -> Result<(), Fault> {
+                    let address = data_stack.pop()?;
+                    call_stack.push(pc + instruction.byte_len())?;
+                    jump_target = Some(absolute_target(program, address)?);
+                    Ok(())
+                })(),
                 Instruction::Gas => data_stack.push(i64::from(gas_remaining)),
                 Instruction::Trace => data_stack.pop().map(|value| result.trace.push(value)),
                 _ => return Err(VmError::UnsupportedInstruction { pc, instruction }),
@@ -195,7 +248,7 @@ impl Vm {
                 return Ok(result);
             }
 
-            pc += instruction.byte_len();
+            pc = jump_target.unwrap_or_else(|| pc + instruction.byte_len());
         }
     }
 }
@@ -214,6 +267,12 @@ fn gas_cost(instruction: Instruction) -> Option<u16> {
         Instruction::LoadX => Some(4),
         Instruction::StoreX => Some(5),
         Instruction::Load(_) => Some(3),
+        Instruction::Jmp(_) | Instruction::Jz(_) | Instruction::Jnz(_) => Some(2),
+        Instruction::JumpDest => Some(1),
+        Instruction::JmpX => Some(3),
+        Instruction::Call(_) => Some(6),
+        Instruction::Return => Some(4),
+        Instruction::CallX => Some(7),
         Instruction::Add
         | Instruction::Sub
         | Instruction::Mul
@@ -254,6 +313,36 @@ fn memory_index(address: i64) -> Result<usize, Fault> {
         Ok(address as usize)
     } else {
         Err(Fault::OutOfBounds)
+    }
+}
+
+fn relative_target(
+    program: &Program,
+    pc: usize,
+    instruction_len: usize,
+    displacement: i16,
+) -> Result<usize, Fault> {
+    let target = pc as i64 + instruction_len as i64 + i64::from(displacement);
+    if target < 0 || target >= program.code().len() as i64 {
+        return Err(Fault::BadJump);
+    }
+
+    validate_jumpdest(program, target as usize)
+}
+
+fn absolute_target(program: &Program, address: i64) -> Result<usize, Fault> {
+    if address < 0 || address >= program.code().len() as i64 {
+        return Err(Fault::BadJump);
+    }
+
+    validate_jumpdest(program, address as usize)
+}
+
+fn validate_jumpdest(program: &Program, target: usize) -> Result<usize, Fault> {
+    if program.code().get(target) == Some(&0x43) {
+        Ok(target)
+    } else {
+        Err(Fault::BadJump)
     }
 }
 
